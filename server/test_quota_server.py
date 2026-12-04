@@ -196,6 +196,12 @@ class Throttle(unittest.TestCase):
         entry = self.run_at(NOW + 60)
         self.assertEqual((self.asked, entry["windows"], entry["health"]), (1, self.answer, "ok"))
 
+class ProxyVerdict(unittest.TestCase):
+    def test_a_refused_refresh_token_is_dead_in_every_wording(self):
+        for message in ("invalid grant (retrying)", "unauthorized (refresh token invalid)"):
+            self.assertEqual(qs.proxy_verdict({"status": "error", "status_message": message, "unavailable": True})[0], "dead", message)
+
+
 class Text(unittest.TestCase):
     def render(self, **account):
         base = {"provider": "claude", "email": "a@b.c", "plan": None, "windows": [], "health": "ok", "detail": None}

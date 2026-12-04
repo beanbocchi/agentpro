@@ -192,8 +192,10 @@ def refresh(name):
 
 
 def is_invalid_grant(text):
+    """A refresh token the provider refused. The proxy words it "invalid grant" or,
+    since v8.1, "unauthorized (refresh token invalid)"."""
     text = (text or "").lower()
-    return "invalid_grant" in text or "invalid grant" in text
+    return any(s in text for s in ("invalid_grant", "invalid grant", "refresh token invalid", "refresh token expired"))
 
 
 def read_auth(path):
