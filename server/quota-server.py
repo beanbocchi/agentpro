@@ -386,6 +386,25 @@ def proxy_verdict(state):
 SEVERITY = ["dead", "disabled", "not loaded", "unavailable", "refresh failed", "expires soon", "limit reached", "cooling down", "failing", "ok"]
 
 
+# Rows are grouped as usable, then limited, then needing a login or a fix; each group by priority.
+OUT = {"dead", "disabled", "not loaded"}
+LIMITED = {"limit reached", "cooling down"}
+
+
+def standing(entry):
+    """0 usable, 1 limited, 2 out. A full window counts even when a worse verdict names the row."""
+    if entry["health"] in OUT:
+        return 2
+    if entry["health"] in LIMITED or any(w["used"] >= 100 for w in entry["windows"]):
+        return 1
+    return 0
+
+
+def in_order(accounts):
+    """Per provider: usable, limited, then out; within each, the order the proxy uses them."""
+    return sorted(accounts, key=lambda a: (a["provider"], standing(a), -a.get("priority", 0)))
+
+
 def priority(auth):
     """The auth file's routing priority: the proxy picks higher values first, default 0."""
     try:
@@ -457,8 +476,7 @@ def report():
                     logins.data[os.path.basename(f)] = rec
             logins.save()
         save_usage_cache()
-        # In the order the proxy uses them: each provider's highest priority first.
-        accounts = sorted((entry for entry, _ in results), key=lambda a: (a["provider"], -a.get("priority", 0)))
+        accounts = in_order(entry for entry, _ in results)
         data = {"server": SERVER_NAME, "fetched_at": int(time.time()), "proxy_state": states is not None, "accounts": accounts}
         _cache.update(at=time.time(), data=data)
         return _cache["data"]

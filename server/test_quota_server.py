@@ -241,6 +241,16 @@ class Order(unittest.TestCase):
             qs._cache.update(at=0.0, data=None)
         self.assertEqual([a["email"] for a in data["accounts"]], ["claude-c", "claude-e", "claude-b", "claude-a", "codex-d"])
 
+    def test_usable_then_limited_then_out_each_by_priority(self):
+        full = [{"name": "weekly", "used": 100, "resets_at": None}]
+        rows = [("dead-hi", "dead", [], 30), ("ok-lo", "ok", [], -10), ("full-hi", "limit reached", full, 20),
+                ("ok-hi", "ok", [], 20), ("cool", "cooling down", [], 0), ("expiring-full", "expires soon", full, 50),
+                ("dead-lo", "dead", [], -10)]
+        accounts = [{"provider": "claude", "email": e, "health": h, "windows": w, "priority": p} for e, h, w, p in rows]
+        self.assertEqual([a["email"] for a in qs.in_order(accounts)],
+                         ["ok-hi", "ok-lo", "expiring-full", "full-hi", "cool", "dead-hi", "dead-lo"])
+
+
 class LoggedIn(unittest.TestCase):
     def test_records_exact_expiry(self):
         with tempfile.TemporaryDirectory() as d:
