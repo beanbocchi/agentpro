@@ -222,7 +222,7 @@ def usage(path, d, kind):
 
 
 _last_windows = {}  # auth file name -> (time read, windows) from the last usage call that answered
-_usage_calls = {}  # auth file name -> {"next": when to ask again, "verdict": the last answer's verdict, "strikes": 429s in a row}
+_usage_calls = {}  # auth file name -> {"next": when to ask again, "verdict": the last answer's verdict, "strikes": 429s in a row, "token": hash of the access token asked with}
 _limited = {}  # auth file name -> Retry-After seconds (0 when absent) of a 429 the last call got
 _usage_loaded = False
 
@@ -236,9 +236,13 @@ def retry_after(headers):
 
 def ask_usage(path, d, kind, now):
     """usage(), unless this account was asked less than USAGE_SECONDS ago or is
-    waiting out a 429; then the last answer stands."""
+    waiting out a 429; then the last answer stands. A new access token (a login or
+    a refresh) is asked at once: the old token's 429 says nothing about it."""
     name = os.path.basename(path)
+    token = hashlib.sha256((d.get("access_token") or "").encode()).hexdigest()
     call = _usage_calls.get(name)
+    if call and call.get("token") != token:
+        call = None
     if call and now < call["next"]:
         if call["verdict"] is None and name in _last_windows:
             return _last_windows[name][1], None
@@ -254,7 +258,7 @@ def ask_usage(path, d, kind, now):
         wait = min(USAGE_MAX_WAIT, max(_limited.pop(name), USAGE_SECONDS * 2 ** strikes))
     else:
         strikes, wait = 0, USAGE_SECONDS
-    _usage_calls[name] = {"next": now + wait, "verdict": verdict, "strikes": strikes}
+    _usage_calls[name] = {"next": now + wait, "verdict": verdict, "strikes": strikes, "token": token}
     return windows, verdict
 
 

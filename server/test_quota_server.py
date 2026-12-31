@@ -182,7 +182,17 @@ class Throttle(unittest.TestCase):
         self.run_at(NOW)
         self.headers = None
         self.run_at(NOW + 2 * qs.USAGE_SECONDS)
-        self.assertEqual(qs._usage_calls["claude-a@b.c.json"], {"next": NOW + 3 * qs.USAGE_SECONDS, "verdict": None, "strikes": 0})
+        call = qs._usage_calls["claude-a@b.c.json"]
+        self.assertEqual((call["next"], call["verdict"], call["strikes"]), (NOW + 3 * qs.USAGE_SECONDS, None, 0))
+
+    def test_a_new_token_does_not_wait_out_the_old_ones_429(self):
+        self.headers = {"Retry-After": "3000"}
+        self.run_at(NOW)
+        with open(self.path, "w") as f:
+            f.write('{"type": "claude", "email": "a@b.c", "access_token": "y"}')
+        self.headers = None
+        entry = self.run_at(NOW + 60)
+        self.assertEqual((self.asked, entry["windows"], entry["health"]), (2, self.answer, "ok"))
 
     def test_a_restart_keeps_the_state(self):
         cache = os.path.join(self.dir.name, "usage-cache.json")
